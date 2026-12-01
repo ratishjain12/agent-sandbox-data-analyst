@@ -140,3 +140,7 @@ uv run python -m analyst.cli --session <id>     # resume a conversation
 - Tracing and per-turn cost reporting
 - CI/CD with GitHub Actions, and Terraform state in S3
 - Data sources beyond uploaded files, such as databases and data warehouses
+
+## License
+
+[MIT](LICENSE)
