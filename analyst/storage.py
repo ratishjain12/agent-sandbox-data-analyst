@@ -18,11 +18,16 @@ def dataset_prefix(user_id: str) -> str:
     return f"users/{user_id}/datasets/"
 
 
+def list_dataset_objects(region: str, bucket: str, user_id: str) -> dict[str, tuple[str, str]]:
+    """Map each of the user's dataset file names to (S3 key, ETag); the ETag changes when a file is re-uploaded."""
+    pages = s3_client(region).get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=dataset_prefix(user_id))
+    return {PurePosixPath(obj["Key"]).name: (obj["Key"], obj["ETag"])
+            for page in pages for obj in page.get("Contents", []) if not obj["Key"].endswith("/")}
+
+
 def list_datasets(region: str, bucket: str, user_id: str) -> dict[str, str]:
     """Map each of the user's dataset file names to its S3 key."""
-    pages = s3_client(region).get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=dataset_prefix(user_id))
-    return {PurePosixPath(obj["Key"]).name: obj["Key"]
-            for page in pages for obj in page.get("Contents", []) if not obj["Key"].endswith("/")}
+    return {name: key for name, (key, _) in list_dataset_objects(region, bucket, user_id).items()}
 
 
 def get_json(region: str, bucket: str, key: str) -> dict | None:

@@ -40,7 +40,7 @@ class AgentCoreSandbox(Sandbox):
         self._ttl = session_timeout_seconds
         self._identifier = identifier
         self._lock = asyncio.Lock()
-        self._reset_pending = False
+        self._notices: list[str] = []  # told to the model with its next code/command output
 
     @property
     def active(self) -> bool:
@@ -52,7 +52,27 @@ class AgentCoreSandbox(Sandbox):
 
     def mark_state_lost(self) -> None:
         """Warn the model on its next run that earlier kernel state is gone (e.g. a restored conversation)."""
-        self._reset_pending = True
+        self._notify(RESET_NOTICE)
+
+    async def add_files(self, files: dict[str, str]) -> None:
+        """Make new or re-uploaded files (name -> S3 key) available, including in a session already running."""
+        async with self._lock:
+            self.files.update(files)
+            if not self.active:
+                return  # downloaded with everything else when the session starts
+            try:
+                for name, key in files.items():
+                    await self._download(name, key)
+            except (ClientError, OSError) as e:
+                # E.g. the session just expired: the next call replaces it and downloads all of self.files.
+                logger.warning("Couldn't pull %s into the running session: %s", ", ".join(files), e)
+                return
+        self._notify(f"[sandbox] New or updated data files are now in the working directory: {', '.join(sorted(files))}. "
+                     "Reload any of them you had already loaded.\n")
+
+    def _notify(self, notice: str) -> None:
+        if notice not in self._notices:
+            self._notices.append(notice)
 
     async def stop(self) -> None:
         async with self._lock:
@@ -75,17 +95,20 @@ class AgentCoreSandbox(Sandbox):
         logger.info("Started session %s (ttl=%ss) in %.2fs", self._client.session_id, self._ttl,
                     time.perf_counter() - started)
         for name, key in self.files.items():
-            # Our code runs the download, not the model, so the URL never enters the conversation.
-            url = presigned_get(self._region, self._bucket, key)
-            started = time.perf_counter()
-            result = await asyncio.to_thread(self._invoke_sync, "executeCommand", {
-                "command": f"curl -fsS --retry 2 -o {shlex.quote(name)} {shlex.quote(url)}"})
-            out = result.get("structuredContent") or {}
-            if out.get("exitCode", 1) != 0:
-                raise OSError(f"Downloading {name} into the sandbox failed: {out.get('stderr', '').strip()}")
-            logger.info("Pulled %s into sandbox in %.2fs", name, time.perf_counter() - started)
+            await self._download(name, key)
         if replacing:
-            self._reset_pending = True
+            self._notify(RESET_NOTICE)
+
+    async def _download(self, name: str, key: str) -> None:
+        # Our code runs the download, not the model, so the URL never enters the conversation.
+        url = presigned_get(self._region, self._bucket, key)
+        started = time.perf_counter()
+        result = await asyncio.to_thread(self._invoke_sync, "executeCommand", {
+            "command": f"curl -fsS --retry 2 -o {shlex.quote(name)} {shlex.quote(url)}"})
+        out = result.get("structuredContent") or {}
+        if out.get("exitCode", 1) != 0:
+            raise OSError(f"Downloading {name} into the sandbox failed: {out.get('stderr', '').strip()}")
+        logger.info("Pulled %s into sandbox in %.2fs", name, time.perf_counter() - started)
 
     def _invoke_sync(self, method: str, params: dict) -> dict:
         started = time.perf_counter()
@@ -119,9 +142,9 @@ class AgentCoreSandbox(Sandbox):
                 await self._start(replacing=True)
         return await _wait(lambda: self._invoke_sync(method, params), timeout, cancel_signal)
 
-    def _take_reset_notice(self) -> str:
-        notice, self._reset_pending = (RESET_NOTICE if self._reset_pending else ""), False
-        return notice
+    def _take_notices(self) -> str:
+        notices, self._notices = "".join(self._notices), []
+        return notices
 
     async def execute_code_streaming(self, code: str, language: str, *, timeout: float | None = None,
                                      cwd: str | None = None, env: dict[str, str] | None = None,
@@ -153,7 +176,7 @@ class AgentCoreSandbox(Sandbox):
         out = result.get("structuredContent") or {}
         # Commands run under a PTY, so output arrives with \r\n line endings.
         stdout = out.get("stdout", "").replace("\r\n", "\n")
-        stderr = self._take_reset_notice() + out.get("stderr", "").replace("\r\n", "\n")
+        stderr = self._take_notices() + out.get("stderr", "").replace("\r\n", "\n")
         exit_code = out.get("exitCode", 1 if result.get("isError") else 0)
         if not out and result.get("isError"):
             stderr += _text(result)
@@ -190,13 +213,13 @@ class AgentCoreSandbox(Sandbox):
                 for item in result.get("content", []) if item.get("type") == "resource_link"]
 
     def get_tools(self) -> list[AgentTool]:
-        files = ", ".join(self.files) or "none"
+        # Tool descriptions are fixed at agent creation, so the (changing) file list lives in the system prompt.
         return [
             make_python_repl(sandbox=self, language="python", description=(
                 "Run Python in an isolated AWS sandbox (Jupyter kernel). Variables, imports and loaded "
                 "DataFrames PERSIST between calls, so load data once and reuse it. Installed: pandas, numpy, "
                 "pyarrow, polars, duckdb, scipy, statsmodels, scikit-learn, matplotlib, seaborn, plotly. No "
-                f"internet access. Data files in the working directory: {files}. Use print() to see results.")),
+                "internet access. The user's data files are in the working directory. Use print() to see results.")),
             make_shell(sandbox=self, description=(
                 "Run a shell command in the same isolated AWS sandbox as python_repl, e.g. ls, head, du. "
                 "Each call is a fresh shell. stdout and stderr are combined. There is no internet access, "

@@ -53,8 +53,6 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
   const [loadingChat, setLoadingChat] = useState(false);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
-  // Dataset names the open conversation's sandbox was given; uploads after its first message aren't in it.
-  const [sessionFiles, setSessionFiles] = useState<string[] | null>(null);
   const [tab, setTab] = useState<"chat" | "workspace">("chat");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [focusedArtifact, setFocusedArtifact] = useState<string | null>(null);
@@ -72,7 +70,6 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
       setSessionId(id);
       setOpenSession(sub, id);
       setMessagesState([]);
-      setSessionFiles(null);
       setFocusedArtifact(null);
       setTab("chat");
       setDrawerOpen(false);
@@ -102,10 +99,6 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
     [sessionId],
   );
 
-  useEffect(() => {
-    if (messages.length > 0 && sessionFiles === null && datasets) setSessionFiles(datasets.map((d) => d.name));
-  }, [messages.length, sessionFiles, datasets]);
-
   const openArtifact = useCallback((name: string) => {
     setFocusedArtifact(name);
     setTab("workspace"); // on phones the panel is a tab; on desktop it's always visible
@@ -121,7 +114,6 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
   }
 
   const names = datasets?.map((d) => d.name) ?? [];
-  const staleChat = messages.length > 0 && sessionFiles !== null && names.some((n) => !sessionFiles.includes(n));
   const sidebar = (
     <Sidebar sessions={sessions} activeId={sessionId} onSelect={openSession} onNewChat={newChat} onDelete={removeSession} />
   );
@@ -199,8 +191,6 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
             artifacts={artifacts}
             focusedArtifact={focusedArtifact}
             onUploaded={refreshDatasets}
-            staleChat={staleChat}
-            onNewChat={newChat}
           />
         </div>
       </main>

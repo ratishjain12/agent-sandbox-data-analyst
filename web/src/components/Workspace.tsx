@@ -9,15 +9,12 @@ interface Props {
   artifacts: Artifact[];
   focusedArtifact: string | null;
   onUploaded: () => Promise<void>;
-  /** Set when the open conversation started before a new upload, so its sandbox doesn't have it. */
-  staleChat: boolean;
-  onNewChat: () => void;
 }
 
 const ACCEPT = ".parquet,.csv,.xlsx";
 const MAX_BYTES = 100 * 1024 * 1024;
 
-export function Workspace({ datasets, artifacts, focusedArtifact, onUploaded, staleChat, onNewChat }: Props) {
+export function Workspace({ datasets, artifacts, focusedArtifact, onUploaded }: Props) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -72,14 +69,6 @@ export function Workspace({ datasets, artifacts, focusedArtifact, onUploaded, st
         <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => upload(e.target.files?.[0])} />
 
         {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
-        {staleChat && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-            New files are available in new chats.{" "}
-            <button type="button" onClick={onNewChat} className="font-medium underline">
-              Start a new chat
-            </button>
-          </p>
-        )}
 
         <ul className="mt-3 space-y-1">
           {datasets === null && <li className="text-sm text-zinc-500">Loading…</li>}

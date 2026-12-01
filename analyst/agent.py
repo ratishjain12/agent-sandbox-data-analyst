@@ -25,6 +25,11 @@ Tables: to give the user a downloadable table, save it with df.to_csv("outputs/<
 
 Datasets (files in the sandbox working directory): {datasets}"""
 
+
+def system_prompt(datasets) -> str:
+    return SYSTEM_PROMPT.format(datasets=", ".join(sorted(datasets)) or "none uploaded yet")
+
+
 def build_agent(model_id, region_name, sandbox: AgentCoreSandbox, session_manager: SessionManager | None = None,
                 temperature=0.7):
     """
@@ -43,7 +48,7 @@ def build_agent(model_id, region_name, sandbox: AgentCoreSandbox, session_manage
     model = BedrockModel(model_id=model_id, region_name=region_name, temperature=temperature)
     agent = Agent(
         model=model,
-        system_prompt=SYSTEM_PROMPT.format(datasets=", ".join(sorted(sandbox.files)) or "none uploaded yet"),
+        system_prompt=system_prompt(sandbox.files),
         sandbox=sandbox,
         hooks=[ToolCallLogger()],
         session_manager=session_manager,

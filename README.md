@@ -20,7 +20,7 @@ A data analyst agent that writes and runs its own code. Upload a dataset, ask a 
 1. The user signs in through Cognito's hosted login (authorization code with PKCE). The app never handles passwords.
 2. The **React app** calls only the **Cloudflare Worker**, which serves the app and the `/api/*` routes from one origin. The Worker verifies the Cognito access token and streams the chat request to AgentCore Runtime.
 3. **AgentCore Runtime** validates the token again with its JWT authorizer and runs the Strands agent. Each conversation gets its own microVM.
-4. The agent's code runs in the **AgentCore Code Interpreter** sandbox. At session start, the sandbox downloads the user's datasets from S3 through short-lived presigned URLs that the runtime generates.
+4. The agent's code runs in the **AgentCore Code Interpreter** sandbox. At session start, the sandbox downloads the user's datasets from S3 through short-lived presigned URLs that the runtime generates. Before every message the runtime checks S3 again (by ETag), so files uploaded or replaced mid-conversation are pulled into the running sandbox and the agent is told to reload them.
 5. Text, tool steps and artifacts stream back as server-sent events. After every turn the runtime saves a transcript to S3 for the history view.
 
 The browser never calls AgentCore directly, and model-written code only ever runs in the sandbox.
@@ -130,7 +130,6 @@ uv run python -m analyst.cli --session <id>     # resume a conversation
 
 ## Limitations
 
-- Each conversation's sandbox downloads the user's datasets from S3 once, when it starts. Files uploaded later are available in new conversations.
 - Uploads are capped at 100 MB by the app (`MAX_UPLOAD_BYTES` in `web/worker/index.ts` and the UI), not by S3. The practical ceiling is the sandbox: 2 vCPU, 8 GB of memory and 10 GB of disk per session, so a dataset must fit in memory once loaded.
 - Charts use Plotly's cartesian bundle: bar, line, scatter, histogram, box, violin, heatmap and pie. Map and 3D charts aren't supported.
 

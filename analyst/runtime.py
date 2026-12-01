@@ -22,12 +22,12 @@ from dataclasses import dataclass, field
 from bedrock_agentcore.runtime import BedrockAgentCoreApp, RequestContext
 from strands import Agent
 
-from .agent import build_agent
+from .agent import build_agent, system_prompt
 from .artifacts import ArtifactCollector
 from .logs import setup_logging
 from .memory import build_session_manager
 from .sandbox import AgentCoreSandbox
-from .storage import list_datasets
+from .storage import list_dataset_objects
 from .transcript import Transcript
 
 REGION = os.getenv("AWS_REGION", "ap-south-1")
@@ -51,7 +51,19 @@ class Conversation:
     session_manager: object
     artifacts: ArtifactCollector
     transcript: Transcript
+    dataset_etags: dict[str, str]  # what the sandbox has; a changed ETag means the file was re-uploaded
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def sync_datasets(self) -> None:
+        """Bring files uploaded (or replaced) since the conversation started into its sandbox."""
+        current = await asyncio.to_thread(list_dataset_objects, REGION, BUCKET, self.user_id)
+        changed = {name: key for name, (key, etag) in current.items() if self.dataset_etags.get(name) != etag}
+        if not changed:
+            return
+        await self.sandbox.add_files(changed)
+        self.dataset_etags.update({name: current[name][1] for name in changed})
+        self.agent.system_prompt = system_prompt(self.sandbox.files)
+        logger.info("Added datasets to conversation %s: %s", self.session_id, ", ".join(sorted(changed)))
 
 
 _conversation: Conversation | None = None
@@ -85,10 +97,13 @@ def _conversation_for(user_id: str, session_id: str) -> Conversation:
     global _conversation
     if _conversation is None:
         session_manager = build_session_manager(REGION, MEMORY_ID, user_id, session_id)
-        sandbox = AgentCoreSandbox(REGION, CODE_INTERPRETER_ID, BUCKET, files=list_datasets(REGION, BUCKET, user_id))
+        datasets = list_dataset_objects(REGION, BUCKET, user_id)
+        sandbox = AgentCoreSandbox(REGION, CODE_INTERPRETER_ID, BUCKET,
+                                   files={name: key for name, (key, _) in datasets.items()})
         agent = build_agent(MODEL_ID, REGION, sandbox, session_manager, temperature=0.2)
         _conversation = Conversation(user_id, session_id, agent, sandbox, session_manager, ArtifactCollector(sandbox),
-                                     Transcript(REGION, BUCKET, user_id, session_id))
+                                     Transcript(REGION, BUCKET, user_id, session_id),
+                                     {name: etag for name, (_, etag) in datasets.items()})
         logger.info("Started conversation %s (%d restored messages)", session_id, len(agent.messages))
     # Defense in depth: this microVM's agent, sandbox and memory belong to the first caller only.
     if (_conversation.user_id, _conversation.session_id) != (user_id, session_id):
@@ -115,6 +130,10 @@ async def invoke(payload: dict, context: RequestContext) -> AsyncGenerator[dict,
         transcript = conversation.transcript
         transcript.start_turn(prompt)
         try:
+            try:
+                await conversation.sync_datasets()
+            except Exception:
+                logger.exception("Dataset sync failed; continuing with the files already in the sandbox")
             async for event in conversation.agent.stream_async(prompt):
                 for client_event in _to_client_events(event):
                     transcript.apply(client_event)
