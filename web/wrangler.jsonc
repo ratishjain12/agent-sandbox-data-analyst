@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "strands-analyst",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-28",
+  "observability": { "enabled": true },
+  // SPA routes are served from static assets without invoking the Worker (free); /api/* always hits it.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+  // Configuration (AWS IDs and the Worker's scoped access key) is stored as Worker secrets by
+  // scripts/configure_web.sh, so no account-specific values live in this repo. See worker/env.ts.
+}

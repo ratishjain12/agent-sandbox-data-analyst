@@ -1,0 +1,43 @@
+variable "region" {
+  type    = string
+  default = "ap-south-1"
+}
+
+variable "project" {
+  type    = string
+  default = "strands-analyst"
+}
+
+variable "sandbox_az_ids" {
+  description = "AZ IDs (not names) for sandbox subnets; must be AgentCore-supported (ap-south-1: aps1-az1/2/3)."
+  type        = list(string)
+  default     = ["aps1-az1", "aps1-az2"]
+}
+
+variable "web_origins" {
+  description = "Origins of the web app (your Worker URL and local dev), used for S3 upload CORS and sign-in redirects. Set in terraform.tfvars."
+  type        = list(string)
+}
+
+variable "model_id" {
+  type    = string
+  default = "zai.glm-5"
+}
+
+variable "runtime_idle_timeout_seconds" {
+  description = "Stop an idle runtime microVM after this long (idle memory is billed)."
+  type        = number
+  default     = 300
+}
+
+variable "memory_event_expiry_days" {
+  description = "How long raw conversation events (short-term memory) are kept."
+  type        = number
+  default     = 30
+}
+
+variable "presign_principal_arns" {
+  description = "Principals whose presigned URLs the sandbox may download through. Defaults to the deploying identity."
+  type        = list(string)
+  default     = []
+}

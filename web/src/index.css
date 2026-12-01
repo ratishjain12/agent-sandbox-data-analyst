@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+@utility icon-button {
+  @apply rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100;
+}
+
+@utility send-button {
+  @apply flex size-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white hover:bg-zinc-700 disabled:bg-zinc-200 disabled:text-zinc-400 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600;
+}
+
+@utility code {
+  @apply max-h-72 overflow-auto rounded-md bg-zinc-50 p-2.5 font-mono text-xs leading-relaxed whitespace-pre dark:bg-zinc-900;
+}
+
+/* Markdown from the agent: compact, readable defaults (no typography plugin). */
+@layer components {
+  .md > * + * { @apply mt-3; }
+  .md h1, .md h2, .md h3 { @apply font-semibold; }
+  .md ul { @apply list-disc pl-5; }
+  .md ol { @apply list-decimal pl-5; }
+  .md code { @apply rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.85em] dark:bg-zinc-800; }
+  .md pre { @apply code; }
+  .md pre code { @apply bg-transparent p-0; }
+  .md table { @apply block max-w-full overflow-x-auto border-collapse text-sm; }
+  .md th, .md td { @apply border border-zinc-200 px-2.5 py-1.5 text-left dark:border-zinc-800; }
+  .md th { @apply bg-zinc-50 font-medium dark:bg-zinc-900; }
+  .md a { @apply underline; }
+}

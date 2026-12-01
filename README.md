@@ -1,0 +1,142 @@
+# Data Analyst Agent
+
+A data analyst agent that writes and runs its own code. Upload a dataset, ask a question in plain English, and the agent explores the data with Python in an isolated sandbox, fixes its own errors, and returns answers along with interactive charts and tables.
+
+![Architecture: React app → Cloudflare Worker → AgentCore Runtime → AgentCore Sandbox → Amazon S3](docs/architecture.png)
+
+**Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers · React · Terraform
+
+## Features
+
+- **Natural-language analysis.** The agent inspects the data first, then runs pandas, polars or DuckDB in small steps. When code fails, it reads the traceback and fixes it.
+- **Live streaming.** Answers stream token by token. Each code run appears as a collapsible step that shows the exact code and its output.
+- **Artifacts.** Plotly charts and CSV tables the agent saves are rendered as interactive charts and downloadable tables in a side panel.
+- **Conversation history.** Past conversations are stored on the server and can be reopened from any browser, charts included. The agent restores its context through AgentCore Memory.
+- **Long-term memory.** Preferences ("always show money in INR") and facts about your data ("`total_amount` is revenue") carry over to new conversations.
+- **Direct uploads.** Parquet, CSV and Excel files up to 100 MB go straight from the browser to S3 with a presigned POST.
+
+## How it works
+
+1. The user signs in through Cognito's hosted login (authorization code with PKCE). The app never handles passwords.
+2. The **React app** calls only the **Cloudflare Worker**, which serves the app and the `/api/*` routes from one origin. The Worker verifies the Cognito access token and streams the chat request to AgentCore Runtime.
+3. **AgentCore Runtime** validates the token again with its JWT authorizer and runs the Strands agent. Each conversation gets its own microVM.
+4. The agent's code runs in the **AgentCore Code Interpreter** sandbox. At session start, the sandbox downloads the user's datasets from S3 through short-lived presigned URLs that the runtime generates.
+5. Text, tool steps and artifacts stream back as server-sent events. After every turn the runtime saves a transcript to S3 for the history view.
+
+The browser never calls AgentCore directly, and model-written code only ever runs in the sandbox.
+
+### Isolation
+
+| Layer | Mechanism |
+|---|---|
+| User identity | Cognito JWT, verified by the Worker *and* the AgentCore authorizer. The user ID (`sub`) is only ever read from the verified token, never from the request body. |
+| Data | Every S3 path is `users/{sub}/…`, derived from the token. Uploads use a presigned POST whose policy pins the exact key and a size range. |
+| Conversations | One AgentCore microVM per session, tied to the user who started it (another user gets a 403). Memory namespaces are per user (`/users/{actorId}/…`). |
+| Code execution | The Code Interpreter runs in **VPC mode with no NAT, no internet and no IAM role**. Its only route out is an S3 gateway endpoint whose policy allows `GetObject` on this bucket's `users/*` prefix, signed by our own principals. Uploads to any bucket, including attacker-owned ones reached through presigned URLs, are denied. |
+| Browser | Tokens live in sessionStorage. Local storage keeps only the open conversation ID per user and is cleared on sign-out. |
+
+### Design decisions
+
+- **A custom Strands `Sandbox` for AgentCore.** Strands' vended `python_repl` and `shell` tools run against [`AgentCoreSandbox`](analyst/sandbox.py), so the agent uses the standard tools while code executes in AgentCore. The sandbox starts lazily, pulls files with presigned URLs, and transparently replaces sessions that hit their TTL, telling the model its variables were reset.
+- **Why VPC mode for the sandbox.** The default Code Interpreter "Sandbox" network mode still reaches any S3 bucket in the region. That leaves an exfiltration path through presigned uploads to buckets you don't own. VPC mode with an endpoint policy closes it.
+- **Transcripts separate from Memory.** AgentCore Memory is the *agent's* context. The UI's history is a transcript the runtime writes in the exact shape the app renders (text, tool steps, charts).
+- **Cost by default.** Lazy sandbox start, a 5-minute runtime idle timeout with sandbox cleanup on shutdown, one memory retrieval per turn (a single prefix covers both strategies), batched memory events, Cognito Lite, Workers free plan, and Plotly loaded only when the first chart appears.
+
+## Project structure
+
+```
+analyst/                 Python agent (deployed to AgentCore Runtime)
+  runtime.py             Runtime entrypoint: auth, per-session state, SSE event schema
+  agent.py               Strands agent, model and system prompt
+  sandbox.py             AgentCoreSandbox: Strands Sandbox backed by AgentCore Code Interpreter
+  memory.py              AgentCore Memory session manager (short and long term)
+  artifacts.py           Collects charts and tables from the sandbox's outputs/
+  transcript.py          Conversation transcripts saved to S3
+  storage.py             S3 listing and presigning
+  cli.py                 Local terminal chat (same agent, same sandbox)
+main.py                  Runtime entry point
+scripts/build_runtime.sh Builds the arm64 deployment zip
+infra/                   Terraform: S3, VPC + endpoint policy, Code Interpreter, Memory,
+                         Cognito, Runtime + IAM, Worker IAM user
+web/
+  worker/                Cloudflare Worker: JWT verification, chat proxy, uploads, sessions API
+  src/                   React app: chat, tool steps, artifacts panel, conversation sidebar
+```
+
+## Deploy
+
+### Prerequisites
+
+- An AWS account with Bedrock model access in your region (the defaults are `ap-south-1` and `zai.glm-5`)
+- A Cloudflare account
+- Terraform ≥ 1.10, [uv](https://docs.astral.sh/uv/), Node.js and pnpm, and the AWS CLI
+
+### 1. Infrastructure and agent
+
+Copy `infra/terraform.tfvars.example` to `infra/terraform.tfvars` and set `web_origins` to your Worker URL (`https://<name>.<subdomain>.workers.dev`) and `http://localhost:5173`. Then:
+
+```bash
+./scripts/build_runtime.sh          # Terraform uploads build/runtime.zip, so build first
+terraform -chdir=infra init
+terraform -chdir=infra apply
+```
+
+### 2. Web app and Worker
+
+```bash
+cd web && pnpm install && cd ..
+./scripts/configure_web.sh          # writes web/.env and stores the Worker's config + AWS key as secrets
+cd web && pnpm run deploy
+```
+
+`configure_web.sh` reads everything from `terraform output`. No account-specific values live in the repo, and the Worker's AWS key is passed through stdin, so it's never written to disk.
+
+### 3. Users
+
+Sign-up is invite-only, because every user runs paid model and AgentCore calls on your account. To add a user:
+
+```bash
+aws cognito-idp admin-create-user --user-pool-id <pool-id> --username person@example.com \
+  --user-attributes Name=email,Value=person@example.com Name=email_verified,Value=true
+```
+
+They set their own password on first sign-in.
+
+### Redeploying
+
+```bash
+./scripts/build_runtime.sh && terraform -chdir=infra apply   # agent: a new zip rolls out a new runtime version
+cd web && pnpm run deploy                                     # web app and Worker
+```
+
+## Local development
+
+Chat with the same agent and sandbox from a terminal. It runs as the fixed user `local-dev`:
+
+```bash
+export ANALYST_BUCKET=$(terraform -chdir=infra output -raw data_bucket)
+export ANALYST_CODE_INTERPRETER_ID=$(terraform -chdir=infra output -raw code_interpreter_id)
+export ANALYST_MEMORY_ID=$(terraform -chdir=infra output -raw memory_id)
+aws s3 cp my_data.parquet s3://$ANALYST_BUCKET/users/local-dev/datasets/
+
+uv run python -m analyst.cli                    # LOG_LEVEL=INFO shows tool calls and sandbox activity
+uv run python -m analyst.cli --session <id>     # resume a conversation
+```
+
+## Operations
+
+- **Rotate the Worker's AWS key:** run `terraform -chdir=infra apply -replace=aws_iam_access_key.web`, then `./scripts/configure_web.sh`.
+- **Logs:** CloudWatch `/aws/bedrock-agentcore/runtimes/<runtime-id>-DEFAULT`, kept for 7 days. Terraform sets the retention but doesn't own this log group, so delete it by hand after `terraform destroy`.
+
+## Limitations
+
+- Datasets are copied into the sandbox at the start of a conversation. Files uploaded later are available in new conversations.
+- Files are limited to 100 MB, and each sandbox session has 2 vCPU and 8 GB of memory.
+- Charts use Plotly's cartesian bundle: bar, line, scatter, histogram, box, violin, heatmap and pie. Map and 3D charts aren't supported.
+
+## Roadmap
+
+- Evaluations: a fixed question set with known answers, run on every change
+- Tracing and per-turn cost reporting
+- CI/CD with GitHub Actions, and Terraform state in S3
+- Data sources beyond uploaded files, such as databases and data warehouses

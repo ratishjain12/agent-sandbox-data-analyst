@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+
+# Your Worker's URL: https://<worker name in web/wrangler.jsonc>.<your workers.dev subdomain>.workers.dev
+web_origins = ["https://strands-analyst.<your-subdomain>.workers.dev", "http://localhost:5173"]
+
+# Optional overrides (defaults in variables.tf):
+# region   = "ap-south-1"
+# model_id = "zai.glm-5"
