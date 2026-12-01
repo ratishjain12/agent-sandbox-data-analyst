@@ -130,8 +130,8 @@ uv run python -m analyst.cli --session <id>     # resume a conversation
 
 ## Limitations
 
-- Datasets are copied into the sandbox at the start of a conversation. Files uploaded later are available in new conversations.
-- Files are limited to 100 MB, and each sandbox session has 2 vCPU and 8 GB of memory.
+- Each conversation's sandbox downloads the user's datasets from S3 once, when it starts. Files uploaded later are available in new conversations.
+- Uploads are capped at 100 MB by the app (`MAX_UPLOAD_BYTES` in `web/worker/index.ts` and the UI), not by S3. The practical ceiling is the sandbox: 2 vCPU, 8 GB of memory and 10 GB of disk per session, so a dataset must fit in memory once loaded.
 - Charts use Plotly's cartesian bundle: bar, line, scatter, histogram, box, violin, heatmap and pie. Map and 3D charts aren't supported.
 
 ## Roadmap
