@@ -64,5 +64,5 @@ class ArtifactCollector:
             logger.warning("Skipping %s: not valid JSON", name)
             return None
         if not isinstance(figure, dict) or "data" not in figure:
-            return None  # JSON that isn't a Plotly figure
+            return None
         return {"type": "artifact", "kind": "chart", "name": path.stem, "content": figure}

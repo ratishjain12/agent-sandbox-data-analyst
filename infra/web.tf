@@ -1,7 +1,6 @@
-# Credentials for the Cloudflare Worker, which runs outside AWS. Scoped to what it does: sign browser
-# uploads into users/*/datasets/*, list users' files, and read/delete conversation transcripts.
-# It cannot read datasets.
-# The Worker pins every key to the verified JWT's sub, so this user never chooses the prefix itself.
+# The Cloudflare Worker runs outside AWS, so it needs an IAM user. It can sign dataset uploads, list
+# users' files and read/delete transcripts, but never read datasets. The Worker always builds keys from
+# the verified JWT's sub, so this user never chooses whose prefix it touches.
 resource "aws_iam_user" "web" {
   name = "${var.project}-web"
 }
@@ -35,7 +34,7 @@ resource "aws_iam_user_policy" "web" {
   })
 }
 
-# Stored in (local, gitignored) Terraform state; pushed to the Worker with `wrangler secret put`.
+# Pushed to the Worker as a secret by scripts/configure_web.sh.
 resource "aws_iam_access_key" "web" {
   user = aws_iam_user.web.name
 }

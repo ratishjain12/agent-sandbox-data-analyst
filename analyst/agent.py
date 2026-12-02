@@ -32,19 +32,6 @@ def system_prompt(datasets) -> str:
 
 def build_agent(model_id, region_name, sandbox: AgentCoreSandbox, session_manager: SessionManager | None = None,
                 temperature=0.7):
-    """
-    Build an agent with the specified model ID, region name, and temperature.
-
-    Args:
-        model_id (str): The identifier for the model to be used by the agent.
-        region_name (str): The name of the region where the agent will operate.
-        sandbox: Where the agent's code runs.
-        session_manager: Persists and restores the conversation (and long-term memory), if given.
-        temperature (float, optional): The temperature parameter for the agent's decision-making process. Defaults to 0.7.
-
-    Returns:
-        Agent: An instance of the Agent class configured with the specified parameters.
-    """
     model = BedrockModel(model_id=model_id, region_name=region_name, temperature=temperature)
     agent = Agent(
         model=model,
@@ -58,4 +45,3 @@ def build_agent(model_id, region_name, sandbox: AgentCoreSandbox, session_manage
         # Restored history refers to variables from a sandbox that no longer exists.
         sandbox.mark_state_lost()
     return agent
-    

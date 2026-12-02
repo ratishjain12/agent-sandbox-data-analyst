@@ -31,7 +31,6 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
   return response;
 }
 
-/** Sends a prompt and calls onEvent for each server-sent event until the turn ends. */
 export async function streamChat(prompt: string, sessionId: string, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) {
   const response = await api("/chat", { method: "POST", body: JSON.stringify({ prompt, sessionId }), signal });
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();

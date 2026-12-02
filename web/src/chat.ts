@@ -143,7 +143,5 @@ export function clearLocalData(sub: string) {
         localStorage.removeItem(key);
       }
     }
-  } catch {
-    // Nothing stored.
-  }
+  } catch {}
 }
