@@ -3,6 +3,12 @@ variable "region" {
   default = "ap-south-1"
 }
 
+variable "aws_profile" {
+  description = "AWS CLI profile to deploy with; pinned so a stray AWS_PROFILE can't target another account."
+  type        = string
+  default     = "default"
+}
+
 variable "project" {
   type    = string
   default = "strands-analyst"

@@ -7,10 +7,22 @@ terraform {
       version = "~> 6.49"
     }
   }
+
+  # State lives in a versioned, encrypted S3 bucket created by infra/bootstrap, with S3-native
+  # locking (no DynamoDB). The account-specific bucket name comes from backend.hcl (gitignored):
+  #   terraform init -backend-config=backend.hcl
+  backend "s3" {
+    key          = "strands-analyst/terraform.tfstate"
+    region       = "ap-south-1"
+    profile      = "default"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
-  region = var.region
+  region  = var.region
+  profile = var.aws_profile
 
   default_tags {
     tags = {

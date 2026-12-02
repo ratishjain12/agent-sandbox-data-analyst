@@ -1,0 +1,2 @@
+# Copy to backend.hcl (gitignored) after creating the state bucket with infra/bootstrap.
+bucket = "strands-analyst-tfstate-<account-id>"

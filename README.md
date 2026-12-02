@@ -73,11 +73,18 @@ web/
 
 ### 1. Infrastructure and agent
 
+Terraform uses the `default` AWS CLI profile (set `aws_profile` to change it). Its state lives in a versioned, encrypted S3 bucket with S3-native locking. Create that bucket once:
+
+```bash
+terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply
+printf 'bucket = "%s"\n' "$(terraform -chdir=infra/bootstrap output -raw state_bucket)" > infra/backend.hcl
+```
+
 Copy `infra/terraform.tfvars.example` to `infra/terraform.tfvars` and set `web_origins` to your Worker URL (`https://<name>.<subdomain>.workers.dev`) and `http://localhost:5173`. Then:
 
 ```bash
 ./scripts/build_runtime.sh          # Terraform uploads build/runtime.zip, so build first
-terraform -chdir=infra init
+terraform -chdir=infra init -backend-config=backend.hcl
 terraform -chdir=infra apply
 ```
 

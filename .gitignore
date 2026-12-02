@@ -26,3 +26,5 @@ web/dist/
 *.tfvars
 !*.tfvars.example
 web/.env
+infra/backend.hcl
+infra/bootstrap/.terraform/
