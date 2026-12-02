@@ -44,7 +44,14 @@ export const signIn = () => userManager.signinRedirect();
 
 export async function signOut() {
   const user = await userManager.getUser();
-  if (user) clearLocalData(user.profile.sub);
+  if (user) {
+    clearLocalData(user.profile.sub);
+    // Revoke at Cognito so a copied refresh token can't mint new tokens. Access tokens are checked
+    // locally (signature + expiry), so one already issued stays valid until it expires (15 min).
+    await userManager.revokeTokens(["refresh_token"]).catch(() => {
+      // Best effort: sign-out must still complete if Cognito is unreachable.
+    });
+  }
   await userManager.removeUser();
   // Cognito's discovery document has no end_session_endpoint; its /logout clears the hosted-UI session.
   const params = new URLSearchParams({ client_id: CLIENT_ID, logout_uri: `${window.location.origin}/` });

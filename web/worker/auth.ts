@@ -25,7 +25,11 @@ export async function verifyUser(request: Request, env: Env): Promise<User> {
     }
     return { sub: payload.sub, token };
   } catch (e) {
-    throw e instanceof AuthError ? e : new AuthError("Invalid or expired token");
+    if (e instanceof AuthError) throw e;
+    // The reason only (e.g. JWTExpired vs. JWKSTimeout), never the token: tells expired logins apart
+    // from transient failures fetching Cognito's signing keys.
+    console.warn("JWT verification failed:", (e as { code?: string }).code ?? (e as Error).name);
+    throw new AuthError("Invalid or expired token");
   }
 }
 

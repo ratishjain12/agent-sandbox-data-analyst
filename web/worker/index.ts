@@ -1,6 +1,9 @@
 import { AuthError, verifyUser, type User } from "./auth";
 import type { Env } from "./env";
+import { checkUsage, type UsageKind } from "./limiter";
 import { datasetPrefix, deleteSession, getTranscript, listDatasets, listSessions, presignPost } from "./s3";
+
+export { UsageLimiter } from "./limiter";
 
 const MAX_PROMPT_CHARS = 8000;
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -22,6 +25,15 @@ export default {
 
     const route = `${request.method} ${pathname}`;
     try {
+      // Counted before validation on purpose: malformed requests from a valid account still count.
+      const limited: UsageKind | null =
+        route === "POST /api/chat" ? "message" : route === "POST /api/uploads" ? "upload" : null;
+      if (limited) {
+        const verdict = await checkUsage(env, user.sub, limited);
+        if (!verdict.ok) {
+          return json({ error: verdict.reason }, 429, { "Retry-After": String(verdict.retryAfter) });
+        }
+      }
       switch (route) {
         case "POST /api/chat":
           return await chat(request, env, user);
@@ -115,5 +127,5 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 
 class BadRequest extends Error {}
 
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...headers } });

@@ -48,8 +48,8 @@ resource "aws_cognito_user_pool_client" "web" {
   callback_urls                        = [for origin in var.web_origins : "${origin}/"]
   logout_urls                          = [for origin in var.web_origins : "${origin}/"]
 
-  access_token_validity  = 60
-  id_token_validity      = 60
+  access_token_validity  = 15 # short: tokens are verified locally, so revocation only stops refreshes
+  id_token_validity      = 15
   refresh_token_validity = 7
   token_validity_units {
     access_token  = "minutes"

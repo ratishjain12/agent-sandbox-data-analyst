@@ -33,7 +33,9 @@ The browser never calls AgentCore directly, and model-written code only ever run
 | Data | Every S3 path is `users/{sub}/…`, derived from the token. Uploads use a presigned POST whose policy pins the exact key and a size range. |
 | Conversations | One AgentCore microVM per session, tied to the user who started it (another user gets a 403). Memory namespaces are per user (`/users/{actorId}/…`). |
 | Code execution | The Code Interpreter runs in **VPC mode with no NAT, no internet and no IAM role**. Its only route out is an S3 gateway endpoint whose policy allows `GetObject` on this bucket's `users/*` prefix, signed by our own principals. Uploads to any bucket, including attacker-owned ones reached through presigned URLs, are denied. |
-| Browser | Tokens live in sessionStorage. Local storage keeps only the open conversation ID per user and is cleared on sign-out. |
+| Browser | Tokens live in sessionStorage. Local storage keeps only the open conversation ID per user and is cleared on sign-out. A strict Content-Security-Policy allows scripts only from the app's own origin and network calls only to the API, Cognito and S3. |
+| Sessions | Sign-out revokes the refresh token at Cognito. Access tokens last 15 minutes, because the Worker and AgentCore verify them locally and can't see a revocation. |
+| Abuse and cost | Per-user limits in a Durable Object: 10 messages a minute, 50 a day, and 5 uploads a minute, 20 a day. They're set in `web/wrangler.jsonc`. Sign-up is invite-only. |
 
 ### Design decisions
 
@@ -132,6 +134,7 @@ uv run python -m analyst.cli --session <id>     # resume a conversation
 
 ## Operations
 
+- **Cost alerts:** set up an AWS Budget with email alerts (for example at 85% and 100% of a monthly limit, plus a forecast alert). Every message runs paid model and sandbox time.
 - **Rotate the Worker's AWS key:** run `terraform -chdir=infra apply -replace=aws_iam_access_key.web`, then `./scripts/configure_web.sh`.
 - **Logs:** CloudWatch `/aws/bedrock-agentcore/runtimes/<runtime-id>-DEFAULT`, kept for 7 days. Terraform sets the retention but doesn't own this log group, so delete it by hand after `terraform destroy`.
 
