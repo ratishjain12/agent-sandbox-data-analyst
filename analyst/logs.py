@@ -11,7 +11,7 @@ PREVIEW_CHARS = 500
 
 
 def setup_logging() -> None:
-    # stderr only: keeps stdout for the chat, and AgentCore Runtime ships stderr to CloudWatch when deployed.
+    # AgentCore Runtime ships the process's stderr to CloudWatch.
     level = os.getenv("LOG_LEVEL", "WARNING").upper()
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s | %(message)s", "%H:%M:%S"))

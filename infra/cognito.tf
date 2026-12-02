@@ -33,7 +33,7 @@ resource "aws_cognito_user_pool_client" "web" {
   name         = "${var.project}-web"
   user_pool_id = aws_cognito_user_pool.users.id
 
-  # Public SPA client: no secret. SRP for the browser; USER_PASSWORD_AUTH for CLI testing.
+  # Public SPA client: no secret. SRP for the browser; USER_PASSWORD_AUTH for scripted API tests.
   generate_secret               = false
   explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
   prevent_user_existence_errors = "ENABLED"

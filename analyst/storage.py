@@ -25,11 +25,6 @@ def list_dataset_objects(region: str, bucket: str, user_id: str) -> dict[str, tu
             for page in pages for obj in page.get("Contents", []) if not obj["Key"].endswith("/")}
 
 
-def list_datasets(region: str, bucket: str, user_id: str) -> dict[str, str]:
-    """Map each of the user's dataset file names to its S3 key."""
-    return {name: key for name, (key, _) in list_dataset_objects(region, bucket, user_id).items()}
-
-
 def get_json(region: str, bucket: str, key: str) -> dict | None:
     try:
         body = s3_client(region).get_object(Bucket=bucket, Key=key)["Body"].read()

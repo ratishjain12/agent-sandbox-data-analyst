@@ -55,7 +55,6 @@ analyst/                 Python agent (deployed to AgentCore Runtime)
   artifacts.py           Collects charts and tables from the sandbox's outputs/
   transcript.py          Conversation transcripts saved to S3
   storage.py             S3 listing and presigning
-  cli.py                 Local terminal chat (same agent, same sandbox)
 main.py                  Runtime entry point
 scripts/build_runtime.sh Builds the arm64 deployment zip
 infra/                   Terraform: S3, VPC + endpoint policy, Code Interpreter, Memory,
@@ -116,20 +115,6 @@ They set their own password on first sign-in.
 ```bash
 ./scripts/build_runtime.sh && terraform -chdir=infra apply   # agent: a new zip rolls out a new runtime version
 cd web && pnpm run deploy                                     # web app and Worker
-```
-
-## Local development
-
-Chat with the same agent and sandbox from a terminal. It runs as the fixed user `local-dev`:
-
-```bash
-export ANALYST_BUCKET=$(terraform -chdir=infra output -raw data_bucket)
-export ANALYST_CODE_INTERPRETER_ID=$(terraform -chdir=infra output -raw code_interpreter_id)
-export ANALYST_MEMORY_ID=$(terraform -chdir=infra output -raw memory_id)
-aws s3 cp my_data.parquet s3://$ANALYST_BUCKET/users/local-dev/datasets/
-
-uv run python -m analyst.cli                    # LOG_LEVEL=INFO shows tool calls and sandbox activity
-uv run python -m analyst.cli --session <id>     # resume a conversation
 ```
 
 ## Operations
