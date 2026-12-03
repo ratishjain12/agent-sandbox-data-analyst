@@ -78,6 +78,10 @@ export async function deleteSession(id: string): Promise<void> {
   await api(`/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export async function deleteDataset(name: string): Promise<void> {
+  await api(`/datasets/${encodeURIComponent(name)}`, { method: "DELETE" });
+}
+
 export async function listDatasets(): Promise<Dataset[]> {
   const { datasets } = await (await api("/datasets")).json();
   return datasets;

@@ -2,20 +2,26 @@
 
 A data analyst agent that writes and runs its own code. Upload a dataset, ask a question in plain English, and the agent explores the data with Python in an isolated sandbox, fixes its own errors, and returns answers along with interactive charts and tables.
 
-![Architecture: React app → Cloudflare Worker → AgentCore Runtime → AgentCore Sandbox → Amazon S3](docs/architecture.png)
+![Demo: asking how taxi demand changes over the day; the agent runs Python in its sandbox, answers, and draws an interactive chart](docs/demo.gif)
 
-**Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers · React · Terraform
+**Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers + Durable Objects · React · Terraform
+
+| Every step shows its code and output | Light and dark themes | Works on phones |
+|---|---|---|
+| ![The agent's Python code and printed output, expanded](docs/screenshot-code.png) | ![The app in light mode](docs/screenshot-light.png) | ![The app on a phone, showing the chart](docs/screenshot-mobile.png) |
 
 ## Features
 
-- **Natural-language analysis.** The agent inspects the data first, then runs pandas, polars or DuckDB in small steps. When code fails, it reads the traceback and fixes it.
+- **Natural-language analysis.** The agent inspects the data first, then runs pandas, polars or DuckDB in small steps. When code fails, it reads the traceback and fixes it. Every number in an answer is computed in code, not estimated by the model.
 - **Live streaming.** Answers stream token by token. Each code run appears as a collapsible step that shows the exact code and its output.
 - **Artifacts.** Plotly charts and CSV tables the agent saves are rendered as interactive charts and downloadable tables in a side panel.
+- **Your datasets.** Parquet, CSV and Excel files up to 100 MB upload straight from the browser to S3 with a presigned POST. Click a dataset to ask about it, or delete it. Uploads and deletions reach a conversation that's already running.
 - **Conversation history.** Past conversations are stored on the server and can be reopened from any browser, charts included. The agent restores its context through AgentCore Memory.
-- **Long-term memory.** Preferences ("always show money in INR") and facts about your data ("`total_amount` is revenue") carry over to new conversations.
-- **Direct uploads.** Parquet, CSV and Excel files up to 100 MB go straight from the browser to S3 with a presigned POST.
+- **Long-term memory.** Preferences ("always show money in INR") and facts about your data ("`total_amount` is revenue") carry over to new conversations. Saved preferences are loaded at the start of every conversation, so they always apply.
 
 ## How it works
+
+![Architecture: React app → Cloudflare Worker → AgentCore Runtime → AgentCore Sandbox → Amazon S3](docs/architecture.png)
 
 1. The user signs in through Cognito's hosted login (authorization code with PKCE). The app never handles passwords.
 2. The **React app** calls only the **Cloudflare Worker**, which serves the app and the `/api/*` routes from one origin. The Worker verifies the Cognito access token and streams the chat request to AgentCore Runtime.
@@ -116,6 +122,17 @@ They set their own password on first sign-in.
 ./scripts/build_runtime.sh && terraform -chdir=infra apply   # agent: a new zip rolls out a new runtime version
 cd web && pnpm run deploy                                     # web app and Worker
 ```
+
+## Local development
+
+Run the web app and Worker locally, against your deployed AWS backend:
+
+```bash
+./scripts/configure_web.sh --local   # also writes web/.dev.vars (gitignored, mode 600) with the Worker's key
+cd web && pnpm dev                   # http://localhost:5173
+```
+
+`--local` is the only option that writes the Worker's AWS key to disk. Delete `web/.dev.vars` when you're done.
 
 ## Operations
 

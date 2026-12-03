@@ -1,5 +1,24 @@
+import json
+
+import boto3
 from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemoryConfig, RetrievalConfig
 from bedrock_agentcore.memory.integrations.strands.session_manager import AgentCoreMemorySessionManager
+
+MAX_PREFERENCES = 20
+
+
+def load_preferences(region: str, memory_id: str, actor_id: str) -> list[str]:
+    response = boto3.client("bedrock-agentcore", region_name=region).list_memory_records(
+        memoryId=memory_id, namespace=f"/users/{actor_id}/preferences/", maxResults=MAX_PREFERENCES)
+    preferences = []
+    for record in response.get("memoryRecordSummaries", []):
+        text = record.get("content", {}).get("text", "")
+        try:
+            # The user-preference strategy stores {"context", "preference", "categories"} as JSON text.
+            preferences.append(json.loads(text)["preference"])
+        except (json.JSONDecodeError, KeyError, TypeError):
+            preferences.append(text)
+    return [p for p in preferences if p]
 
 
 def build_session_manager(region: str, memory_id: str, actor_id: str, session_id: str) -> AgentCoreMemorySessionManager:

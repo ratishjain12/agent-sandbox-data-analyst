@@ -1,7 +1,15 @@
 import { AuthError, verifyUser, type User } from "./auth";
 import type { Env } from "./env";
 import { checkUsage, type UsageKind } from "./limiter";
-import { datasetPrefix, deleteSession, getTranscript, listDatasets, listSessions, presignPost } from "./s3";
+import {
+  datasetPrefix,
+  deleteDataset,
+  deleteSession,
+  getTranscript,
+  listDatasets,
+  listSessions,
+  presignPost,
+} from "./s3";
 
 export { UsageLimiter } from "./limiter";
 
@@ -43,6 +51,13 @@ export default {
           return json({ datasets: await listDatasets(env, user.sub) });
         case "GET /api/sessions":
           return json({ sessions: await listSessions(env, user.sub) });
+      }
+      const datasetName = pathname.match(/^\/api\/datasets\/([^/]+)$/)?.[1];
+      if (datasetName && request.method === "DELETE") {
+        const name = decodeURIComponent(datasetName);
+        if (!DATASET_NAME.test(name)) throw new BadRequest("Invalid dataset name");
+        await deleteDataset(env, user.sub, name);
+        return new Response(null, { status: 204 });
       }
       // /api/sessions/:id — the id is only ever used under the verified user's own prefix.
       const sessionId = pathname.match(/^\/api\/sessions\/([^/]+)$/)?.[1];

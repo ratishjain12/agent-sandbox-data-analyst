@@ -56,6 +56,12 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
   const [tab, setTab] = useState<"chat" | "workspace">("chat");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [focusedArtifact, setFocusedArtifact] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<{ text: string; id: number } | null>(null);
+
+  const askAbout = useCallback((dataset: string) => {
+    setPrefill({ text: `Give me an overview of ${dataset}: what it contains, its columns, and anything notable.`, id: Date.now() });
+    setTab("chat");
+  }, []);
   const activeSession = useRef(sessionId);
   const artifacts = useMemo(() => collectArtifacts(messages), [messages]);
 
@@ -124,7 +130,7 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
         <button type="button" onClick={() => setDrawerOpen(true)} className="icon-button -ml-2 lg:hidden" aria-label="Conversations">
           <Menu className="size-4" />
         </button>
-        <span className="font-semibold">Data Analyst</span>
+        <span className="hidden font-semibold whitespace-nowrap sm:inline">Data Analyst</span>
         <nav className="ml-4 flex gap-1 lg:hidden" aria-label="Panels">
           {(["chat", "workspace"] as const).map((t) => (
             <button
@@ -132,9 +138,9 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
               type="button"
               onClick={() => setTab(t)}
               aria-pressed={tab === t}
-              className="rounded-md px-2 py-1 text-sm capitalize text-zinc-500 aria-pressed:bg-zinc-100 aria-pressed:text-zinc-900 dark:aria-pressed:bg-zinc-800 dark:aria-pressed:text-zinc-100"
+              className="rounded-md px-2 py-1 text-sm whitespace-nowrap text-zinc-500 aria-pressed:bg-zinc-100 aria-pressed:text-zinc-900 dark:aria-pressed:bg-zinc-800 dark:aria-pressed:text-zinc-100"
             >
-              {t === "workspace" ? "Data & charts" : "Chat"}
+              {t === "workspace" ? "Data & artifacts" : "Chat"}
             </button>
           ))}
         </nav>
@@ -178,6 +184,7 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
               datasets={names}
               onOpenArtifact={openArtifact}
               onTurnEnd={refreshSessions}
+              prefill={prefill}
             />
           )}
         </div>
@@ -190,7 +197,8 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
             datasets={datasets}
             artifacts={artifacts}
             focusedArtifact={focusedArtifact}
-            onUploaded={refreshDatasets}
+            onDatasetsChanged={refreshDatasets}
+            onAskAbout={askAbout}
           />
         </div>
       </main>

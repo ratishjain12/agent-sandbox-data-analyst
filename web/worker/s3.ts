@@ -111,6 +111,11 @@ export async function getTranscript(env: Env, sub: string, sessionId: string): P
   return response.text();
 }
 
+export async function deleteDataset(env: Env, sub: string, name: string): Promise<void> {
+  const response = await aws(env).fetch(objectUrl(env, `${datasetPrefix(sub)}${name}`), { method: "DELETE" });
+  if (!response.ok && response.status !== 404) throw new Error(`S3 delete failed: ${response.status}`);
+}
+
 export async function deleteSession(env: Env, sub: string, sessionId: string): Promise<void> {
   for (const file of ["meta.json", "transcript.json"]) {
     const response = await aws(env).fetch(objectUrl(env, `${sessionsPrefix(sub)}${sessionId}/${file}`), {

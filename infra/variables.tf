@@ -43,7 +43,7 @@ variable "memory_event_expiry_days" {
 }
 
 variable "presign_principal_arns" {
-  description = "Principals whose presigned URLs the sandbox may download through. Defaults to the deploying identity."
+  description = "Extra principals (besides the runtime role) whose presigned URLs the sandbox may download, e.g. your IAM user to run the agent locally."
   type        = list(string)
   default     = []
 }

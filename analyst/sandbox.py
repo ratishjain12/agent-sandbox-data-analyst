@@ -70,6 +70,18 @@ class AgentCoreSandbox(Sandbox):
         self._notify(f"[sandbox] New or updated data files are now in the working directory: {', '.join(sorted(files))}. "
                      "Reload any of them you had already loaded.\n")
 
+    async def remove_files(self, names: list[str]) -> None:
+        async with self._lock:
+            for name in names:
+                self.files.pop(name, None)
+            if self.active:
+                try:
+                    await asyncio.to_thread(self._invoke_sync, "executeCommand",
+                                            {"command": "rm -f -- " + " ".join(shlex.quote(n) for n in names)})
+                except ClientError as e:
+                    logger.warning("Couldn't remove %s from the running session: %s", ", ".join(names), e)
+        self._notify(f"[sandbox] The user deleted these data files; don't use them anymore: {', '.join(sorted(names))}.\n")
+
     def _notify(self, notice: str) -> None:
         if notice not in self._notices:
             self._notices.append(notice)

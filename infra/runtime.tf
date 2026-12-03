@@ -58,6 +58,7 @@ resource "aws_iam_role_policy" "runtime" {
           "bedrock-agentcore:ListEvents",
           "bedrock-agentcore:ListSessions",
           "bedrock-agentcore:RetrieveMemoryRecords",
+          "bedrock-agentcore:ListMemoryRecords",
         ]
         Resource = aws_bedrockagentcore_memory.agent.arn
       },

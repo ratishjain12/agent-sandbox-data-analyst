@@ -1,20 +1,20 @@
-# The Cloudflare Worker runs outside AWS, so it needs an IAM user. It can sign dataset uploads, list
-# users' files and read/delete transcripts, but never read datasets. The Worker always builds keys from
-# the verified JWT's sub, so this user never chooses whose prefix it touches.
+# The Cloudflare Worker runs outside AWS, so it needs an IAM user. It can upload and delete datasets,
+# list users' files and read/delete transcripts, but never read datasets. The Worker builds every key
+# from the verified JWT's sub, so this user never chooses whose prefix it touches.
 resource "aws_iam_user" "web" {
   name = "${var.project}-web"
 }
 
 resource "aws_iam_user_policy" "web" {
-  name = "upload-and-list-only"
+  name = "datasets-and-transcripts"
   user = aws_iam_user.web.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "UploadDatasets"
+        Sid      = "UploadAndDeleteDatasets"
         Effect   = "Allow"
-        Action   = "s3:PutObject"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
         Resource = "${aws_s3_bucket.data.arn}/users/*/datasets/*"
       },
       {

@@ -2,11 +2,7 @@
 # S3 gateway endpoint, whose policy allows downloading our bucket via presigned URLs and nothing else.
 
 locals {
-  # The deployed runtime's role signs URLs in production; the deploying identity signs them for local dev.
-  presign_principals = concat(
-    length(var.presign_principal_arns) > 0 ? var.presign_principal_arns : [data.aws_caller_identity.current.arn],
-    [aws_iam_role.runtime.arn],
-  )
+  presign_principals = concat([aws_iam_role.runtime.arn], var.presign_principal_arns)
 }
 
 resource "aws_vpc" "sandbox" {

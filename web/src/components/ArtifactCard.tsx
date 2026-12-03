@@ -88,7 +88,11 @@ function themedLayout(layout: Figure["layout"], dark: boolean): Partial<Plotly.L
   const { template: _template, width: _w, height: _h, ...rest } = (layout ?? {}) as Record<string, unknown>;
   const ink = dark ? "#d4d4d8" : "#3f3f46";
   const grid = dark ? "#27272a" : "#e4e4e7";
-  const axis = (key: string) => ({ gridcolor: grid, zerolinecolor: grid, linecolor: grid, ...(rest[key] as object) });
+  const axis = (key: string) => {
+    const { dtick: _dtick, tick0: _tick0, tickmode, ...own } = (rest[key] ?? {}) as Record<string, unknown>;
+    const keepMode = tickmode && tickmode !== "linear" ? { tickmode } : {};
+    return { gridcolor: grid, zerolinecolor: grid, linecolor: grid, ...own, ...keepMode };
+  };
   return {
     ...rest,
     autosize: true,

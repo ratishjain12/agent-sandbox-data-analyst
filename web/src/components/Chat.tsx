@@ -15,13 +15,21 @@ interface Props {
   onOpenArtifact: (name: string) => void;
   /** Called when a turn finishes (the server has saved the transcript by then). */
   onTurnEnd: () => void;
+  prefill: { text: string; id: number } | null;
 }
 
-export function Chat({ sessionId, messages, setMessages, datasets, onOpenArtifact, onTurnEnd }: Props) {
+export function Chat({ sessionId, messages, setMessages, datasets, onOpenArtifact, onTurnEnd, prefill }: Props) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setInput(prefill.text);
+    textarea.current?.focus();
+  }, [prefill]);
 
   // Block body on purpose: scrollIntoView now returns a Promise in Chrome, and an effect's return
   // value is treated as its cleanup; React would call the Promise on unmount and crash the app.
@@ -109,6 +117,7 @@ export function Chat({ sessionId, messages, setMessages, datasets, onOpenArtifac
       <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl px-4 pb-4">
         <div className="flex items-end gap-2 rounded-2xl border border-zinc-300 bg-white p-2 focus-within:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900">
           <textarea
+            ref={textarea}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
@@ -128,6 +137,11 @@ export function Chat({ sessionId, messages, setMessages, datasets, onOpenArtifac
             </button>
           )}
         </div>
+        {busy && input.trim() && (
+          <p className="mt-1.5 px-2 text-xs text-zinc-500" role="status">
+            Your message is saved. Send it when the current answer finishes.
+          </p>
+        )}
       </form>
     </section>
   );
@@ -152,13 +166,18 @@ function MessageView({
       </div>
     );
   }
+  const lastChip = new Map<string, number>();
+  message.parts.forEach((part, i) => part.kind === "artifact" && lastChip.set(part.artifact.name, i));
+
   return (
     <div className="my-4 text-[15px] leading-relaxed">
       {message.parts.map((part, i) =>
         part.kind === "tool" ? (
           <ToolStep key={part.id} tool={part} />
         ) : part.kind === "artifact" ? (
-          <ArtifactChip key={i} artifact={part.artifact} onOpen={() => onOpenArtifact(part.artifact.name)} />
+          lastChip.get(part.artifact.name) === i && (
+            <ArtifactChip key={i} artifact={part.artifact} onOpen={() => onOpenArtifact(part.artifact.name)} />
+          )
         ) : (
           <div key={i} className="md">
             <Markdown remarkPlugins={[remarkGfm]}>{part.text}</Markdown>

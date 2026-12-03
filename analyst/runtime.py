@@ -25,7 +25,7 @@ from strands import Agent
 from .agent import build_agent, system_prompt
 from .artifacts import ArtifactCollector
 from .logs import setup_logging
-from .memory import build_session_manager
+from .memory import build_session_manager, load_preferences
 from .sandbox import AgentCoreSandbox
 from .storage import list_dataset_objects
 from .transcript import Transcript
@@ -52,18 +52,24 @@ class Conversation:
     artifacts: ArtifactCollector
     transcript: Transcript
     dataset_etags: dict[str, str]  # what the sandbox has; a changed ETag means the file was re-uploaded
+    preferences: list[str]
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     async def sync_datasets(self) -> None:
-        """Bring files uploaded (or replaced) since the conversation started into its sandbox."""
         current = await asyncio.to_thread(list_dataset_objects, REGION, BUCKET, self.user_id)
         changed = {name: key for name, (key, etag) in current.items() if self.dataset_etags.get(name) != etag}
-        if not changed:
+        removed = [name for name in self.dataset_etags if name not in current]
+        if not changed and not removed:
             return
-        await self.sandbox.add_files(changed)
-        self.dataset_etags.update({name: current[name][1] for name in changed})
-        self.agent.system_prompt = system_prompt(self.sandbox.files)
-        logger.info("Added datasets to conversation %s: %s", self.session_id, ", ".join(sorted(changed)))
+        if changed:
+            await self.sandbox.add_files(changed)
+            self.dataset_etags.update({name: current[name][1] for name in changed})
+        if removed:
+            await self.sandbox.remove_files(removed)
+            for name in removed:
+                del self.dataset_etags[name]
+        self.agent.system_prompt = system_prompt(self.sandbox.files, self.preferences)
+        logger.info("Datasets changed in conversation %s: +%s -%s", self.session_id, sorted(changed), removed)
 
 
 _conversation: Conversation | None = None
@@ -100,10 +106,15 @@ def _conversation_for(user_id: str, session_id: str) -> Conversation:
         datasets = list_dataset_objects(REGION, BUCKET, user_id)
         sandbox = AgentCoreSandbox(REGION, CODE_INTERPRETER_ID, BUCKET,
                                    files={name: key for name, (key, _) in datasets.items()})
-        agent = build_agent(MODEL_ID, REGION, sandbox, session_manager, temperature=0.2)
+        try:
+            preferences = load_preferences(REGION, MEMORY_ID, user_id)
+        except Exception:
+            logger.exception("Loading saved preferences failed; starting without them")
+            preferences = []
+        agent = build_agent(MODEL_ID, REGION, sandbox, session_manager, preferences)
         _conversation = Conversation(user_id, session_id, agent, sandbox, session_manager, ArtifactCollector(sandbox),
                                      Transcript(REGION, BUCKET, user_id, session_id),
-                                     {name: etag for name, (_, etag) in datasets.items()})
+                                     {name: etag for name, (_, etag) in datasets.items()}, preferences)
         logger.info("Started conversation %s (%d restored messages)", session_id, len(agent.messages))
     # Defense in depth: this microVM's agent, sandbox and memory belong to the first caller only.
     if (_conversation.user_id, _conversation.session_id) != (user_id, session_id):
