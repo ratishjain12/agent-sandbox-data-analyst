@@ -4,6 +4,8 @@ A data analyst agent that writes and runs its own code. Upload a dataset, ask a 
 
 ![Demo: asking how taxi demand changes over the day; the agent runs Python in its sandbox, answers, and draws an interactive chart](docs/demo.gif)
 
+▶ [Watch the full demo video (MP4, 27s)](https://github.com/ratishjain12/agent-sandbox-data-analyst/releases/download/v1.0.0/demo.mp4)
+
 **Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers + Durable Objects · React · Terraform
 
 | Every step shows its code and output | Light and dark themes | Works on phones |
