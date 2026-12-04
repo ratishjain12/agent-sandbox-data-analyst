@@ -4,7 +4,7 @@ A data analyst agent that writes and runs its own code. Upload a dataset, ask a 
 
 ![Demo: asking how taxi demand changes over the day; the agent runs Python in its sandbox, answers, and draws an interactive chart](docs/demo.gif)
 
-▶ [Watch the full demo video (MP4, 27s)](https://github.com/ratishjain12/agent-sandbox-data-analyst/releases/download/v1.0.0/demo.mp4)
+▶ [Watch the full demo video (MP4, 27s)](https://github.com/ratishjain12/agent-sandbox-data-analyst/releases/download/v1.0.0/demo.mp4) · Live at [agent-sandbox.ratishfolio.com](https://agent-sandbox.ratishfolio.com) (invite-only, since every message runs paid model calls)
 
 **Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers + Durable Objects · React · Terraform
 
@@ -89,7 +89,7 @@ terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply
 printf 'bucket = "%s"\n' "$(terraform -chdir=infra/bootstrap output -raw state_bucket)" > infra/backend.hcl
 ```
 
-Copy `infra/terraform.tfvars.example` to `infra/terraform.tfvars` and set `web_origins` to your Worker URL (`https://<name>.<subdomain>.workers.dev`) and `http://localhost:5173`. Then:
+Pick the app's domain (a zone in your Cloudflare account) and set it in two places: the `routes` pattern in `web/wrangler.jsonc`, and `web_origins` in `infra/terraform.tfvars` (copy `infra/terraform.tfvars.example`), alongside `http://localhost:5173`. Cognito's sign-in redirects and S3's upload CORS only allow those origins. Then:
 
 ```bash
 ./scripts/build_runtime.sh          # Terraform uploads build/runtime.zip, so build first

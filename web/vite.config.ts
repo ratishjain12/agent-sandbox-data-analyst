@@ -16,13 +16,14 @@ function securityHeaders(env: Record<string, string>): Plugin {
   const region = env.VITE_REGION;
   const csp = [
     "default-src 'self'",
-    "script-src 'self'",
-    // Plotly and React set inline style attributes; scripts stay locked to our own origin.
+    // Cloudflare Web Analytics injects its beacon into pages on zones where it is enabled.
+    "script-src 'self' https://static.cloudflareinsights.com",
+    // Plotly and React set inline style attributes.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    // API (same origin), Cognito discovery/JWKS + token/revoke endpoints, and direct S3 uploads.
-    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com https://${env.VITE_COGNITO_DOMAIN} https://*.s3.${region}.amazonaws.com`,
+    // API (same origin), Cognito discovery/JWKS + token/revoke endpoints, direct S3 uploads, analytics beacon.
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com https://${env.VITE_COGNITO_DOMAIN} https://*.s3.${region}.amazonaws.com https://cloudflareinsights.com`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
