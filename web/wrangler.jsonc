@@ -19,7 +19,9 @@
     "MESSAGES_PER_MINUTE": "10",
     "MESSAGES_PER_DAY": "50",
     "UPLOADS_PER_MINUTE": "5",
-    "UPLOADS_PER_DAY": "20"
+    "UPLOADS_PER_DAY": "20",
+    "DEMO_MESSAGES_PER_MINUTE": "3",
+    "DEMO_MESSAGES_PER_DAY": "15"
   },
   // One counter object per user; SQLite-backed Durable Objects are available on the Workers Free plan.
   "durable_objects": {

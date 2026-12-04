@@ -38,3 +38,7 @@ output "cognito_domain" {
 output "region" {
   value = var.region
 }
+
+output "demo_user_sub" {
+  value = local.demo_sub
+}

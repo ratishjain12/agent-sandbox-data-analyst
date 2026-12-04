@@ -10,12 +10,13 @@ interface Props {
   focusedArtifact: string | null;
   onDatasetsChanged: () => Promise<void>;
   onAskAbout: (dataset: string) => void;
+  readOnly: boolean;
 }
 
 const ACCEPT = ".parquet,.csv,.xlsx";
 const MAX_BYTES = 100 * 1024 * 1024;
 
-export function Workspace({ datasets, artifacts, focusedArtifact, onDatasetsChanged, onAskAbout }: Props) {
+export function Workspace({ datasets, artifacts, focusedArtifact, onDatasetsChanged, onAskAbout, readOnly }: Props) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -58,26 +59,28 @@ export function Workspace({ datasets, artifacts, focusedArtifact, onDatasetsChan
     <aside className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4" aria-label="Workspace">
       <section>
         <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Datasets</h2>
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          disabled={!!uploading}
-          className={`flex w-full flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-5 text-sm transition-colors ${
-            dragging
-              ? "border-zinc-500 bg-zinc-100 dark:bg-zinc-800"
-              : "border-zinc-300 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          }`}
-        >
-          {uploading ? <LoaderCircle className="size-5 animate-spin" /> : <Upload className="size-5" />}
-          <span>{uploading ? `Uploading ${uploading}…` : "Drop a file or click to upload"}</span>
-          <span className="text-xs text-zinc-400">Parquet, CSV or Excel · up to 100 MB</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            disabled={!!uploading}
+            className={`flex w-full flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-5 text-sm transition-colors ${
+              dragging
+                ? "border-zinc-500 bg-zinc-100 dark:bg-zinc-800"
+                : "border-zinc-300 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            }`}
+          >
+            {uploading ? <LoaderCircle className="size-5 animate-spin" /> : <Upload className="size-5" />}
+            <span>{uploading ? `Uploading ${uploading}…` : "Drop a file or click to upload"}</span>
+            <span className="text-xs text-zinc-400">Parquet, CSV or Excel · up to 100 MB</span>
+          </button>
+        )}
         <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => upload(e.target.files?.[0])} />
 
         {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -97,14 +100,16 @@ export function Workspace({ datasets, artifacts, focusedArtifact, onDatasetsChan
                 <span className="min-w-0 flex-1 truncate">{d.name}</span>
                 <span className="shrink-0 tabular-nums text-xs text-zinc-500">{formatBytes(d.size)}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => remove(d.name)}
-                aria-label={`Delete ${d.name}`}
-                className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => remove(d.name)}
+                  aria-label={`Delete ${d.name}`}
+                  className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
             </li>
           ))}
         </ul>

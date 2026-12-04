@@ -32,17 +32,24 @@ export default {
     }
 
     const route = `${request.method} ${pathname}`;
+    // The public demo login is shared by everyone, so it can't change what other visitors see.
+    const demo = !!env.DEMO_USER_SUB && user.sub === env.DEMO_USER_SUB;
+    if (demo && (route === "POST /api/uploads" || request.method === "DELETE")) {
+      return json({ error: "Uploading and deleting are turned off in the demo account." }, 403);
+    }
     try {
       // Counted before validation on purpose: malformed requests from a valid account still count.
       const limited: UsageKind | null =
         route === "POST /api/chat" ? "message" : route === "POST /api/uploads" ? "upload" : null;
       if (limited) {
-        const verdict = await checkUsage(env, user.sub, limited);
+        const verdict = await checkUsage(env, user.sub, limited, demo);
         if (!verdict.ok) {
           return json({ error: verdict.reason }, 429, { "Retry-After": String(verdict.retryAfter) });
         }
       }
       switch (route) {
+        case "GET /api/me":
+          return json({ demo });
         case "POST /api/chat":
           return await chat(request, env, user);
         case "POST /api/uploads":

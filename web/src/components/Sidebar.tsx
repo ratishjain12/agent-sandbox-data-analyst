@@ -6,7 +6,7 @@ interface Props {
   activeId: string;
   onSelect: (id: string) => void;
   onNewChat: () => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 export function Sidebar({ sessions, activeId, onSelect, onNewChat, onDelete }: Props) {
@@ -39,14 +39,16 @@ export function Sidebar({ sessions, activeId, onSelect, onNewChat, onDelete }: P
                   >
                     {s.title}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => confirm(`Delete "${s.title}"?`) && onDelete(s.id)}
-                    aria-label={`Delete ${s.title}`}
-                    className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={() => confirm(`Delete "${s.title}"?`) && onDelete(s.id)}
+                      aria-label={`Delete ${s.title}`}
+                      className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-zinc-400 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

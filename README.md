@@ -4,7 +4,23 @@ A data analyst agent that writes and runs its own code. Upload a dataset, ask a 
 
 ![Demo: asking how taxi demand changes over the day; the agent runs Python in its sandbox, answers, and draws an interactive chart](docs/demo.gif)
 
-▶ [Watch the full demo video (MP4, 27s)](https://github.com/ratishjain12/agent-sandbox-data-analyst/releases/download/v1.0.0/demo.mp4) · Live at [agent-sandbox.ratishfolio.com](https://agent-sandbox.ratishfolio.com) (invite-only, since every message runs paid model calls)
+▶ [Watch the full demo video (MP4, 27s)](https://github.com/ratishjain12/agent-sandbox-data-analyst/releases/download/v1.0.0/demo.mp4)
+
+## Try it
+
+Open **[agent-sandbox.ratishfolio.com](https://agent-sandbox.ratishfolio.com)** and sign in with the shared demo account:
+
+| Email | Password |
+|---|---|
+| `demo@ratishfolio.com` | `TryTheAgent2026` |
+
+It comes loaded with NYC yellow taxi trips from January 2024 (about 3 million rows). Some questions to try:
+
+- *How does taxi demand change over the day? Show it as a chart.*
+- *What's the average tip percentage by payment type?*
+- *Which pickup locations have the longest average trips?*
+
+Everyone signed in to the demo account sees the same chats, so don't type anything private. Uploads are turned off, all visitors share 15 messages a day, and chats reset every night (00:00 UTC).
 
 **Stack:** [Strands Agents](https://strandsagents.com) · Amazon Bedrock AgentCore (Runtime, Code Interpreter, Memory) · Cognito · S3 · Cloudflare Workers + Durable Objects · React · Terraform
 
@@ -44,6 +60,7 @@ The browser never calls AgentCore directly, and model-written code only ever run
 | Browser | Tokens live in sessionStorage. Local storage keeps only the open conversation ID per user and is cleared on sign-out. A strict Content-Security-Policy allows scripts only from the app's own origin and network calls only to the API, Cognito and S3. |
 | Sessions | Sign-out revokes the refresh token at Cognito. Access tokens last 15 minutes, because the Worker and AgentCore verify them locally and can't see a revocation. |
 | Abuse and cost | Per-user limits in a Durable Object: 10 messages a minute, 50 a day, and 5 uploads a minute, 20 a day. They're set in `web/wrangler.jsonc`. Sign-up is invite-only. |
+| Public demo | The shared demo login can't upload or delete (enforced by the Worker) and gets 15 messages a day. Sign-in only works through the hosted login page, so nobody can get tokens that change the account's password or email. A scheduled Lambda, whose role can only touch the demo user's data, wipes its chats and memories nightly. |
 
 ### Design decisions
 
@@ -138,6 +155,7 @@ cd web && pnpm dev                   # http://localhost:5173
 
 ## Operations
 
+- **Demo account (optional):** set `demo_email` and `demo_password` in `infra/terraform.tfvars`, apply, rerun `./scripts/configure_web.sh`, and copy a dataset into its `users/<demo sub>/datasets/` folder (`terraform -chdir=infra output demo_user_sub`).
 - **Cost alerts:** set up an AWS Budget with email alerts (for example at 85% and 100% of a monthly limit, plus a forecast alert). Every message runs paid model and sandbox time.
 - **Rotate the Worker's AWS key:** run `terraform -chdir=infra apply -replace=aws_iam_access_key.web`, then `./scripts/configure_web.sh`.
 - **Logs:** CloudWatch `/aws/bedrock-agentcore/runtimes/<runtime-id>-DEFAULT`, kept for 7 days. Terraform sets the retention but doesn't own this log group, so delete it by hand after `terraform destroy`.

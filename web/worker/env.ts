@@ -16,5 +16,9 @@ export interface Env {
   MESSAGES_PER_DAY: string;
   UPLOADS_PER_MINUTE: string;
   UPLOADS_PER_DAY: string;
+  // The shared public demo account (secret; empty when there is none) and its smaller budget.
+  DEMO_USER_SUB: string;
+  DEMO_MESSAGES_PER_MINUTE: string;
+  DEMO_MESSAGES_PER_DAY: string;
   USAGE_LIMITER: DurableObjectNamespace<UsageLimiter>;
 }

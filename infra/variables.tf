@@ -25,6 +25,18 @@ variable "web_origins" {
   type        = list(string)
 }
 
+variable "demo_email" {
+  description = "Login for an optional public demo account (restricted, wiped nightly). null = no demo account."
+  type        = string
+  default     = null
+}
+
+variable "demo_password" {
+  description = "The demo account's password. It's published (e.g. in the README), so use one used nowhere else."
+  type        = string
+  default     = null
+}
+
 variable "model_id" {
   type    = string
   default = "zai.glm-5"

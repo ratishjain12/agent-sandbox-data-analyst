@@ -62,9 +62,10 @@ export class UsageLimiter extends DurableObject<Env> {
   }
 }
 
-export function checkUsage(env: Env, sub: string, kind: UsageKind): Promise<Verdict> {
+export function checkUsage(env: Env, sub: string, kind: UsageKind, demo: boolean): Promise<Verdict> {
   const limiter = env.USAGE_LIMITER.get(env.USAGE_LIMITER.idFromName(sub));
-  return kind === "message"
-    ? limiter.take(kind, Number(env.MESSAGES_PER_MINUTE), Number(env.MESSAGES_PER_DAY))
-    : limiter.take(kind, Number(env.UPLOADS_PER_MINUTE), Number(env.UPLOADS_PER_DAY));
+  if (kind === "upload") return limiter.take(kind, Number(env.UPLOADS_PER_MINUTE), Number(env.UPLOADS_PER_DAY));
+  return demo
+    ? limiter.take(kind, Number(env.DEMO_MESSAGES_PER_MINUTE), Number(env.DEMO_MESSAGES_PER_DAY))
+    : limiter.take(kind, Number(env.MESSAGES_PER_MINUTE), Number(env.MESSAGES_PER_DAY));
 }

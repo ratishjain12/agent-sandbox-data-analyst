@@ -58,6 +58,10 @@ export interface SessionSummary {
   updatedAt: number;
 }
 
+export async function getMe(): Promise<{ demo: boolean }> {
+  return (await api("/me")).json();
+}
+
 export async function listSessions(): Promise<SessionSummary[]> {
   const { sessions } = await (await api("/sessions")).json();
   return sessions;

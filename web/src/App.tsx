@@ -1,7 +1,7 @@
 import { LogOut, Menu, MessageSquarePlus, X } from "lucide-react";
 import type { User } from "oidc-client-ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { deleteSession, getSession, listDatasets, listSessions, type Dataset, type SessionSummary } from "./api";
+import { deleteSession, getMe, getSession, listDatasets, listSessions, type Dataset, type SessionSummary } from "./api";
 import { loadUser, signIn, signOut } from "./auth";
 import { collectArtifacts, getOpenSession, newSessionId, setOpenSession, type Message } from "./chat";
 import { artifactDomId } from "./components/ArtifactCard";
@@ -53,6 +53,7 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
   const [loadingChat, setLoadingChat] = useState(false);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [datasets, setDatasets] = useState<Dataset[] | null>(null);
+  const [demo, setDemo] = useState(false);
   const [tab, setTab] = useState<"chat" | "workspace">("chat");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [focusedArtifact, setFocusedArtifact] = useState<string | null>(null);
@@ -95,6 +96,9 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
     if (stored) openSession(stored);
     refreshSessions();
     refreshDatasets().catch(() => setDatasets([]));
+    getMe()
+      .then((me) => setDemo(me.demo))
+      .catch(() => {});
   }, [sub, openSession, refreshSessions, refreshDatasets]);
 
   // Bound to one session: a stream still finishing for a chat you navigated away from is ignored.
@@ -121,7 +125,13 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
 
   const names = datasets?.map((d) => d.name) ?? [];
   const sidebar = (
-    <Sidebar sessions={sessions} activeId={sessionId} onSelect={openSession} onNewChat={newChat} onDelete={removeSession} />
+    <Sidebar
+      sessions={sessions}
+      activeId={sessionId}
+      onSelect={openSession}
+      onNewChat={newChat}
+      onDelete={demo ? undefined : removeSession}
+    />
   );
 
   return (
@@ -155,6 +165,12 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
         </div>
       </header>
 
+      {demo && (
+        <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          Shared demo account: everyone signed in here sees the same chats, uploads are off, and all visitors share 15
+          messages a day. Chats reset every night (00:00 UTC).
+        </p>
+      )}
       <main className="flex min-h-0 flex-1">
         <div className="hidden w-64 shrink-0 flex-col border-r border-zinc-200 lg:flex dark:border-zinc-800">{sidebar}</div>
         {drawerOpen && (
@@ -199,6 +215,7 @@ function Analyst({ sub, email }: { sub: string; email: string }) {
             focusedArtifact={focusedArtifact}
             onDatasetsChanged={refreshDatasets}
             onAskAbout={askAbout}
+            readOnly={demo}
           />
         </div>
       </main>
